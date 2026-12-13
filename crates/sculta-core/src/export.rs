@@ -2777,13 +2777,62 @@ pub fn write_step_with_unit(mesh: &PolyMesh, path: &Path, unit: Unit) -> Result<
     w.flush().map_err(|e| e.to_string())
 }
 
-/// What to add after the supported list when an export extension has a known route through `.glb`
-/// (see the FBX row of the format table in `docs/reference/language-and-formats.md`).
-pub(crate) fn export_route_hint(ext: &str) -> &'static str {
-    if ext.eq_ignore_ascii_case("fbx") {
-        ". For FBX, export .glb and convert it in Blender or another DCC tool."
+/// Known unsupported export requests, mapped to the closest format this build can write.
+///
+/// `.fbx` is the common DCC and game-engine ask: the documented route is to write `.glb`
+/// and convert it in Blender or another DCC tool, so the error names that route.
+const EXPORT_ROUTES: &[(&str, &str)] = &[
+    ("3ds", "glb"),
+    ("amf", "3mf"),
+    ("blend", "glb"),
+    ("dae", "glb"),
+    ("fbx", "glb"),
+    ("gltf", "glb"),
+    ("off", "obj"),
+    ("ply", "stl"),
+    ("usd", "glb"),
+    ("usdz", "glb"),
+    ("vrml", "glb"),
+    ("wrl", "glb"),
+    ("x3d", "glb"),
+];
+
+/// Build the error for an export extension this build cannot write.
+///
+/// Suggest a known route or a close spelling, keeping the list specific to the caller.
+pub(crate) fn unsupported_export_extension(kind: &str, ext: &str, supported: &[&str]) -> String {
+    let ext = ext.trim_start_matches('.').to_ascii_lowercase();
+    let list = supported.join(", .");
+    let mut msg = format!("unsupported {kind} extension '.{ext}' (supported: .{list})");
+    if let Some(closest) = closest_export_extension(&ext, supported) {
+        msg.push_str(&format!(". Closest supported format is .{closest}."));
+        if ext == "fbx" {
+            msg.push_str(" For FBX, export .glb and convert it in Blender or another DCC tool.");
+        }
+    }
+    msg
+}
+
+fn closest_export_extension<'a>(ext: &str, supported: &[&'a str]) -> Option<&'a str> {
+    if let Some((_, wanted)) = EXPORT_ROUTES.iter().find(|(from, _)| *from == ext) {
+        return supported.iter().copied().find(|s| s == wanted);
+    }
+    // Only suggest a spelling correction when one unique extension is a single edit away.
+    let mut matches = supported.iter().copied().filter(|s| one_edit_apart(ext, s));
+    let first = matches.next()?;
+    matches.next().is_none().then_some(first)
+}
+
+fn one_edit_apart(a: &str, b: &str) -> bool {
+    let (a, b) = if a.len() < b.len() { (b.as_bytes(), a.as_bytes()) } else { (a.as_bytes(), b.as_bytes()) };
+    if a.len() - b.len() > 1 {
+        return false;
+    }
+    let i = a.iter().zip(b).take_while(|(x, y)| x == y).count();
+    if a.len() == b.len() {
+        i < b.len() && a[i + 1..] == b[i + 1..]
     } else {
-        ""
+        a[i + 1..] == b[i..]
     }
 }
 
@@ -2809,9 +2858,10 @@ pub fn export_mesh_bytes_with_unit(
         "stl" => write_stl_binary_bytes(mesh),
         "3mf" => write_3mf_bytes_with_unit(mesh, unit),
         "step" | "stp" => write_step_bytes_with_unit(mesh, unit),
-        other => Err(format!(
-            "unsupported export extension '.{other}' (supported: .glb, .obj, .stl, .3mf, .step){}",
-            export_route_hint(other)
+        other => Err(unsupported_export_extension(
+            "export",
+            other,
+            &["glb", "obj", "stl", "3mf", "step", "stp"],
         )),
     }
 }
@@ -2985,6 +3035,32 @@ pub(crate) fn write_named_blend_with_unit(
     write_blend_from_glb_bytes(&glb_bytes, path)
 }
 
+const MESH_FILE_FORMATS: &[&str] = &[
+    "glb", "obj", "stl", "3mf", "step", "stp",
+    #[cfg(not(target_arch = "wasm32"))]
+    "blend",
+];
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) const SCENE_FILE_FORMATS: &[&str] = &[
+    "glb", "blend", "obj", "3mf", "stl", "step", "stp", "png", "svg",
+];
+
+/// Check a native mesh or scene file extension without opening the output path.
+#[cfg(not(target_arch = "wasm32"))]
+pub fn validate_export_path(path: &Path, scene: bool) -> Result<(), String> {
+    let (kind, formats) = if scene {
+        ("scene export", SCENE_FILE_FORMATS)
+    } else {
+        ("export", MESH_FILE_FORMATS)
+    };
+    let ext = path.extension().and_then(|s| s.to_str()).unwrap_or("");
+    if formats.iter().any(|fmt| fmt.eq_ignore_ascii_case(ext)) {
+        Ok(())
+    } else {
+        Err(unsupported_export_extension(kind, ext, formats))
+    }
+}
+
 /// Export by extension (.glb, .obj, .stl, .3mf, .step, .stp, and .blend on native),
 /// treating model coordinates as metres.
 pub fn export_mesh(mesh: &PolyMesh, path: &Path) -> Result<(), String> {
@@ -3016,15 +3092,6 @@ pub(crate) fn export_mesh_with_name(
         "step" | "stp" => write_step_with_unit(mesh, path, unit),
         #[cfg(not(target_arch = "wasm32"))]
         "blend" => write_named_blend_with_unit(mesh, path, unit, name),
-        _ => {
-            #[cfg(not(target_arch = "wasm32"))]
-            let supported = ".glb, .obj, .stl, .3mf, .step, .blend";
-            #[cfg(target_arch = "wasm32")]
-            let supported = ".glb, .obj, .stl, .3mf, .step";
-            Err(format!(
-                "unsupported export extension '.{ext}' (supported: {supported}){}",
-                export_route_hint(&ext)
-            ))
-        }
+        _ => Err(unsupported_export_extension("export", &ext, MESH_FILE_FORMATS)),
     }
 }

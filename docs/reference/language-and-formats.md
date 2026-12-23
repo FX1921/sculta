@@ -69,7 +69,7 @@ apples = sphere(0.04, at=[(0.3 * rand(i, 1), 0.2 * rand(i, 2), 0.04) for i in ra
 | `loft` | `loft([(z, [(x, y), ...]), ...])` | Equal-size profiles connect their original corners directly. With different vertex counts, `segs` (default 24, range 8–128) sets the ring size. Shorter profiles gain points along edges, longer ones are resampled by perimeter and may lose corners. Use `exact=true` to reject mismatched counts. |
 | `thread` | `thread(r0, r1, pitch, turns)` | Helical screw thread solid (`r0`/`r_minor`, `r1`/`r_major`). |
 | `sweep` | `sweep(profile2d, path3d, scale_end=1.0, twist=0.0, closed=false)` | Parallel-transport 3D rail sweep with optional taper and twist. |
-| `text3d` | `text3d("TEXT", height=0.5, depth=0.1)` | Watertight 3D extruded vector text (`size=` alias supported). |
+| `text3d` | `text3d("TEXT", height=0.5, depth=0.1)` | Watertight 3D extruded vector text (`size=` alias; uppercase-only built-in font). |
 
 ## Core `Sculta-Pipe` operators and queries
 
@@ -125,7 +125,7 @@ Mesh origins and animation are not preserved.
 
 | Selector kind | Built-in selectors |
 | --- | --- |
-| Edge selectors (`bevel`) | `vertical`, `horizontal`, `top_rim`, `bottom_rim`, `outer_rim`, `sharp`, `sharp:<deg>`, `boundary`, `all` |
+| Edge selectors (`bevel`) | `vertical`, `horizontal`, `top_rim`, `bottom_rim`, `outer_rim` (outer boundary rims only), `sharp`, `sharp:<deg>`, `seam`, `between(a, b)` (e.g. `between(top, sides)` to include hole rims), `on(face)`, `boundary`, `all` |
 | Face selectors (`extrude`, `inset`, `mat`) | `top`, `bottom`, `front`, `back`, `left`, `right`, `sides`, `all` |
 
 ## Progressive `spec_topic` domains
@@ -173,7 +173,7 @@ Import and export support are tracked separately below for core Sculta (`sculta`
 | --- | --- | --- | --- | --- | --- |
 | Binary glTF 2.0 | `.glb` | Yes (`load()`, `inspect`, `convert`) | Yes (`--out`, `--scene`, `convert`) | Scaled to meters (`meters_per_unit()`) on export; converted back to scene unit on import | Y-up ↔ Z-up conversion, PBR material factors, optional `TEXCOORD_0` UVs generated via `unwrap()`; supports multi-node `--scene` / `scene: true`. See the round-trip matrix below. |
 | JSON glTF 2.0 | `.gltf` | Yes (`load()`, `inspect`, `convert`) | Yes (`--out`, `--scene`, `convert`) | Scaled to meters (`meters_per_unit()`) on export; converted back to scene unit on import | Self-contained base64 data-URI export; imports embedded `data:` URIs and relative external `.bin`/image files with full multi-node hierarchy & PBR parity with `.glb`. |
-| Wavefront OBJ | `.obj` | Yes (`load()`, `inspect`, `convert`) | Yes (`--out`, `--scene`, `convert`) | Raw model units (format has no unit field) | Polygons/triangles (`v`, `f` geometry; `o`/`g` multi-part preservation in `convert` & `inspect`); supports multi-object `o <name>` `--scene` / `scene: true`. |
+| Wavefront OBJ | `.obj` | Yes (`load()`, `inspect`, `convert`) | Yes (`--out`, `--scene`, `convert`) | Raw model units (format has no unit field) | Z-up by default (`# up: Z` written on export; auto-detects `# up: Y` / `# up: Z`; pass `load("f.obj", yup=true)`, `inspect --yup`, or `convert --from-up y --to-up y` for Y-up OBJs from Blender/Maya/three.js). Polygons/triangles (`v`, `f`, `o`/`g` multi-part); supports multi-object `o <name>` `--scene` / `scene: true`. |
 | Binary / ASCII STL | `.stl` | Yes (`load()`, `inspect`, `convert`) | Yes (binary default; `--ascii` supported) | Raw model units (format has no unit field) | Triangulated mesh; supports combined `--scene` / `scene: true`. |
 | 3D Manufacturing Format | `.3mf` | Yes (`load()`, `inspect`, `convert`) | Yes (`--out`, `--scene`, `convert`) | Reads and declares `model/@unit` (defaults to mm on import per 3MF spec) | Pure-Rust OPC ZIP (Store + DEFLATE) reader/writer supporting multi-object builds, component transforms, and `<basematerials>`/`<colorgroup>` colors. |
 | Stanford PLY | `.ply` | Yes (`load()`, `inspect`, `convert`) | Yes (binary LE default; `--ascii` supported) | Raw model units (format has no unit field) | Imports ASCII, binary little-endian, and binary big-endian PLY with polygon faces and optional vertex/face colors; exports compact binary LE or ASCII PLY. |

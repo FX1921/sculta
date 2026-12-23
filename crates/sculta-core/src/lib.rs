@@ -11,6 +11,7 @@
 //! - A scene-level model length unit (default metre) that unit-aware exporters (3MF, STEP, GLB) honour
 
 pub mod analytic;
+mod bevel_pro;
 pub mod boolean;
 #[doc(hidden)]
 pub mod bvh4;
@@ -46,6 +47,7 @@ pub mod uv;
 pub mod uv_policy;
 
 pub use analytic::{AnalyticSurface, SurfaceRef, MIN_ANALYTIC_CURVED_SEGS};
+pub use codecs::base64_encode;
 pub use convert::{
     convert_bytes, convert_file, ConvertError, ConvertOptions, ConvertReport, Encoding, Format,
     PartMode, UpAxis,
@@ -58,7 +60,7 @@ pub use invariants::{
 pub use mesh::{
     DecalAnchor, Face, LineageId, Material, Pivot, PolyMesh, Tag, TangentMode, Texture,
 };
-pub use render::{PreviewOptions, RenderMode};
+pub use render::{BlueprintOptions, FitCalloutSpec, PreviewOptions, RenderMode};
 pub use repair::{repair_mesh, RepairOptions, RepairReport};
 pub use scene::{Observation, Scene, SceneError};
 pub use sdf_blend::{smooth_boolean, SmoothBoolOp};
@@ -68,7 +70,8 @@ pub use sketch2d::{
     rect_2d, regpoly_2d, slot_2d, BoolOp2d, JoinStyle2d, Pt2,
 };
 pub use spatial::{
-    is_assembly_connected, slide_clearance, swing_clearance, ClearanceReport, ContactKind,
-    PartContact, SectionReport, SweepClearanceReport,
+    is_assembly_connected, slide_clearance, swing_clearance, AnalyticClearanceReport,
+    ClearanceReport, ClearanceSource, ContactKind, PartContact, SectionReport,
+    SweepClearanceReport,
 };
 pub use units::Unit;

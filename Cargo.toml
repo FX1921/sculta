@@ -9,6 +9,8 @@ members = [
     "crates/sculta-wasm",
     "crates/sculta-print",
     "crates/sculta-cad",
+    "crates/sculta-sheet",
+    "crates/sculta-fem",
 ]
 default-members = [
     "crates/sculta-core",

@@ -100,10 +100,10 @@ fn list_concatenation_works_for_numbers_and_meshes() {
     );
     assert_eq!(err("v = [1] - [2]"), "line 1: arithmetic: expected number");
 
-    let e_cap = err("a = [i for i in range(1200)]\nb = [i for i in range(1200)]\nc = a + b");
-    assert!(e_cap.contains("exceeds limit (2048)"), "e_cap={e_cap}");
-    let e_cap2 = err("c = [i for i in range(2048)] + [1]");
-    assert!(e_cap2.contains("exceeds limit (2048)"), "e_cap2={e_cap2}");
+    let e_cap = err("a = [i for i in range(300)]\nb = [i for i in range(300)]\nc = a + b");
+    assert!(e_cap.contains("exceeds limit (512)"), "e_cap={e_cap}");
+    let e_cap2 = err("c = [i for i in range(512)] + [1]");
+    assert!(e_cap2.contains("exceeds limit (512)"), "e_cap2={e_cap2}");
 }
 
 #[test]
@@ -245,10 +245,10 @@ fn statement_level_for_gives_actionable_comprehension_error() {
     let s_var = run("for = box(1, 1, 1)\nres = for | move(1, 0, 0)").expect("valid test scene");
     assert!((s_var.get_part("res").expect("res part").aabb().min.x - 0.5).abs() < 1e-6);
 
-    // Colons outside statement-level `for` headers still fail tokenization cleanly.
+    // Colons outside statement-level `for` headers and slice brackets still fail cleanly.
     assert!(err("def f() = 1:2").contains("unexpected character ':'"));
-    assert!(err("xs = [1:2 for x in []]").contains("unexpected character ':'"));
-    assert!(err("for x in [1:2]:\n    a = box(1, 1, 1)").contains("unexpected character ':'"));
+    assert!(err("xs = [1:2 for x in [0]]").contains("unexpected ':'"));
+    assert!(err("for x in [1:2]:\n    a = box(1, 1, 1)").contains("[expr for x in"));
 }
 
 #[test]

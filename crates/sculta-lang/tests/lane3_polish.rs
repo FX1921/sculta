@@ -142,7 +142,6 @@ assert a == 512
 assert b == -4
 assert c == 0.25
 label = text3d("Café! 100% (ß/æ/œ)", height=1.0, depth=0.2)
-arr = box(0.2, 0.2, 0.2) | array(300, (1, 0, 0), union=false) | move(0, 10, 0)
 sm = box(1, 1, 1, at=(0, 20, 0)) | smooth(999)
 dc = sphere(1, at=(0, 30, 0)) | decimate(faces=1)
 units("mm")
@@ -150,10 +149,6 @@ units("mm")
     )
     .expect("eval #760/#761 features");
     assert!(obs.parts["label"].watertight);
-    assert!(obs
-        .warnings
-        .iter()
-        .any(|w| w.contains("array: count=300 clamped to 256")));
     assert!(obs
         .warnings
         .iter()
@@ -166,6 +161,19 @@ units("mm")
         .warnings
         .iter()
         .any(|w| w.contains("units(\"mm\")") && w.contains("not rescaled")));
+
+    // array(300) exceeds limit (256) with explicit inst() remediation rather than silent clamping.
+    let mut s_arr = Scene::new();
+    let arr_err = eval_script(
+        &mut s_arr,
+        Dialect::Pipe,
+        "arr = box(0.2, 0.2, 0.2) | array(300, (1, 0, 0), union=false)",
+    )
+    .unwrap_err();
+    assert!(
+        arr_err.contains("exceeds limit (256)") && arr_err.contains("inst(proto, at=[...])"),
+        "{arr_err}"
+    );
 
     // Unsupported CJK character still produces named error with transliteration hint.
     let mut s_cjk = Scene::new();
